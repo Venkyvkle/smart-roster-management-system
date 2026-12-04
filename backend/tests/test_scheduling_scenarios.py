@@ -294,3 +294,110 @@ def test_10_validate_manually_edited_schedules_via_api(db_session):
         _user=ops_user,
     )
     assert not any(c["conflict_type"] == "LEAVE_CONFLICT" for c in fix_data["date_conflicts"])
+
+
+def test_roster_generation_supports_future_years_and_rejects_invalid_dates(client):
+    login_response = client.post(
+        "/api/auth/login",
+        json={"email": "ops@datastraw.io", "password": "Ops@123"},
+    )
+    assert login_response.status_code == 200
+    headers = {"Authorization": f"Bearer {login_response.json()['access_token']}"}
+
+    future_response = client.post(
+        "/api/roster/generate",
+        json={"year": 2036, "month": 1},
+        headers=headers,
+    )
+    assert future_response.status_code == 200
+    assert future_response.json()["year"] == 2036
+
+    invalid_month_response = client.post(
+        "/api/roster/generate",
+        json={"year": 2036, "month": 13},
+        headers=headers,
+    )
+    assert invalid_month_response.status_code == 400
+
+    invalid_year_response = client.post(
+        "/api/roster/generate",
+        json={"year": 10000, "month": 1},
+        headers=headers,
+    )
+    assert invalid_year_response.status_code == 400
+
+
+def test_change_management_api_approves_backup_and_blocks_invalid_publish(client):
+    login_response = client.post(
+        "/api/auth/login",
+        json={"email": "ops@datastraw.io", "password": "Ops@123"},
+    )
+    assert login_response.status_code == 200
+    headers = {"Authorization": f"Bearer {login_response.json()['access_token']}"}
+
+    today = date.today()
+    roster_months = client.get("/api/roster/months", headers=headers)
+    assert roster_months.status_code == 200
+    roster = next(
+        item
+        for item in roster_months.json()
+        if item["year"] == today.year and item["month"] == today.month
+    )
+
+    employees = client.get("/api/employees", headers=headers).json()
+    unavailable_employee = next(
+        item for item in employees if item["employee_code"] == "EMP-030"
+    )
+    lumn = next(
+        item
+        for item in client.get("/api/brands", headers=headers).json()
+        if item["code"] == "LUMN"
+    )
+    target_date = date(today.year, today.month, 12)
+
+    simulation_response = client.post(
+        "/api/changes/simulate-unavailability",
+        headers=headers,
+        json={
+            "roster_month_id": roster["id"],
+            "employee_id": unavailable_employee["id"],
+            "target_date": str(target_date),
+            "reason": "API functional test",
+        },
+    )
+    assert simulation_response.status_code == 200
+    lumn_impact = next(
+        item
+        for item in simulation_response.json()["affected_brands"]
+        if item["brand_id"] == lumn["id"]
+    )
+    assert lumn_impact["has_coverage_gap"] is True
+    assert lumn_impact["suggested_backups"]
+
+    approval_response = client.post(
+        "/api/changes/approve-replacement",
+        headers=headers,
+        json={
+            "roster_month_id": roster["id"],
+            "roster_date": str(target_date),
+            "brand_id": lumn["id"],
+            "process_id": None,
+            "unavailable_employee_id": unavailable_employee["id"],
+            "replacement_employee_id": lumn_impact["suggested_backups"][0]["employee_id"],
+            "mark_original_unavailable": True,
+            "reason": "API functional test",
+        },
+    )
+    assert approval_response.status_code == 200
+    approval = approval_response.json()
+    assert approval["status"] == "approved_and_revalidated"
+    assert not any(
+        conflict["is_hard_constraint"] and "LumenSmart" in conflict["description"]
+        for conflict in approval["date_conflicts"]
+    )
+
+    publish_response = client.post(
+        f"/api/roster/{today.year}/{today.month}/publish",
+        headers=headers,
+    )
+    assert publish_response.status_code == 409

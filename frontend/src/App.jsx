@@ -1,18 +1,19 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import Layout from "./components/Layout";
 import LoadingSpinner from "./components/LoadingSpinner";
-import LoginPage from "./pages/LoginPage";
-import DashboardPage from "./pages/DashboardPage";
-import RosterWorkspacePage from "./pages/RosterWorkspacePage";
-import EmployeesPage from "./pages/EmployeesPage";
-import BrandsPage from "./pages/BrandsPage";
-import PodsProcessesPage from "./pages/PodsProcessesPage";
-import WorkingRulesPage from "./pages/WorkingRulesPage";
-import LeavesHolidaysPage from "./pages/LeavesHolidaysPage";
-import ConflictsChangesPage from "./pages/ConflictsChangesPage";
-import AnalyticsReportsPage from "./pages/AnalyticsReportsPage";
+
+const LoginPage = lazy(() => import("./pages/LoginPage"));
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const RosterWorkspacePage = lazy(() => import("./pages/RosterWorkspacePage"));
+const EmployeesPage = lazy(() => import("./pages/EmployeesPage"));
+const BrandsPage = lazy(() => import("./pages/BrandsPage"));
+const PodsProcessesPage = lazy(() => import("./pages/PodsProcessesPage"));
+const WorkingRulesPage = lazy(() => import("./pages/WorkingRulesPage"));
+const LeavesHolidaysPage = lazy(() => import("./pages/LeavesHolidaysPage"));
+const ConflictsChangesPage = lazy(() => import("./pages/ConflictsChangesPage"));
+const AnalyticsReportsPage = lazy(() => import("./pages/AnalyticsReportsPage"));
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -25,28 +26,30 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <Layout />
-              </ProtectedRoute>
-            }
-          >
-            <Route index element={<DashboardPage />} />
-            <Route path="roster" element={<RosterWorkspacePage />} />
-            <Route path="conflicts" element={<ConflictsChangesPage />} />
-            <Route path="employees" element={<EmployeesPage />} />
-            <Route path="brands" element={<BrandsPage />} />
-            <Route path="pods-processes" element={<PodsProcessesPage />} />
-            <Route path="working-rules" element={<WorkingRulesPage />} />
-            <Route path="leaves-holidays" element={<LeavesHolidaysPage />} />
-            <Route path="analytics" element={<AnalyticsReportsPage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<LoadingSpinner label="Loading workspace..." />}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <Layout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<DashboardPage />} />
+              <Route path="roster" element={<RosterWorkspacePage />} />
+              <Route path="conflicts" element={<ConflictsChangesPage />} />
+              <Route path="employees" element={<EmployeesPage />} />
+              <Route path="brands" element={<BrandsPage />} />
+              <Route path="pods-processes" element={<PodsProcessesPage />} />
+              <Route path="working-rules" element={<WorkingRulesPage />} />
+              <Route path="leaves-holidays" element={<LeavesHolidaysPage />} />
+              <Route path="analytics" element={<AnalyticsReportsPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   );

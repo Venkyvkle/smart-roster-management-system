@@ -62,7 +62,7 @@ def generate_roster(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(["admin", "operations_manager", "pod_lead"])),
 ):
-    if not (1 <= payload.month <= 12) or not (2020 <= payload.year <= 2035):
+    if not (1 <= payload.month <= 12) or not (2020 <= payload.year <= 9999):
         raise HTTPException(status_code=400, detail="Invalid year or month")
     roster = generate_monthly_roster(
         db=db,

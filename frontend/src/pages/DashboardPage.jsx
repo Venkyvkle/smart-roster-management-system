@@ -27,6 +27,7 @@ import {
 import api from "../api/client";
 import LoadingSpinner from "../components/LoadingSpinner";
 import StatusBadge from "../components/StatusBadge";
+import { getYearOptions, MONTH_OPTIONS } from "../utils/dateOptions";
 
 export default function DashboardPage() {
   const now = new Date();
@@ -90,9 +91,9 @@ export default function DashboardPage() {
             onChange={(e) => setMonth(Number(e.target.value))}
             className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg font-medium"
           >
-            {Array.from({ length: 12 }, (_, i) => (
-              <option key={i + 1} value={i + 1}>
-                {new Date(2026, i, 1).toLocaleString("en-US", { month: "long" })}
+            {MONTH_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
               </option>
             ))}
           </select>
@@ -101,7 +102,7 @@ export default function DashboardPage() {
             onChange={(e) => setYear(Number(e.target.value))}
             className="px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg font-medium"
           >
-            {[2025, 2026, 2027].map((y) => (
+            {getYearOptions(now.getFullYear()).map((y) => (
               <option key={y} value={y}>{y}</option>
             ))}
           </select>
